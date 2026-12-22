@@ -127,10 +127,12 @@ func newServer(store Store, trustProxy bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /c/{id}", s.page)
+	mux.HandleFunc("GET /r/{id}", s.page)
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/", cacheAssets(http.FileServerFS(assets))))
 	mux.HandleFunc("POST /api/capsules", s.create)
 	mux.HandleFunc("GET /api/capsules/{id}", s.peek)
 	mux.HandleFunc("POST /api/capsules/{id}/open", s.open)
+	mux.HandleFunc("POST /api/capsules/{id}/receipt", s.receipt)
 	mux.HandleFunc("GET /healthz", s.health)
 	return logRequests(securityHeaders(mux))
 }
@@ -155,6 +157,7 @@ type createReq struct {
 	Auth       string `json:"auth"`
 	TTL        int    `json:"ttl"`
 	Passphrase bool   `json:"passphrase"`
+	Track      string `json:"track"` // hash of the sender's receipt key, optional
 }
 
 func (s *server) create(w http.ResponseWriter, r *http.Request) {
@@ -177,8 +180,11 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 	case !authRe.MatchString(req.Auth):
 		jsonError(w, http.StatusBadRequest, "bad_auth")
 		return
+	case req.Track != "" && !authRe.MatchString(req.Track):
+		jsonError(w, http.StatusBadRequest, "bad_track")
+		return
 	}
-	c := Capsule{CT: req.CT, Auth: req.Auth, Passphrase: req.Passphrase, Created: time.Now().Unix()}
+	c := Capsule{CT: req.CT, Auth: req.Auth, Passphrase: req.Passphrase, Created: time.Now().Unix(), Track: req.Track}
 	for range 3 {
 		id := newID()
 		err := s.store.Create(r.Context(), id, c, time.Duration(req.TTL)*time.Second)
@@ -196,6 +202,42 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 	jsonError(w, http.StatusServiceUnavailable, "unavailable")
 }
 
+// The receipt key travels in the body, never in a URL: it is the sender's
+// proof. Its hash, stored at creation, is all the server keeps of it.
+func (s *server) receipt(w http.ResponseWriter, r *http.Request) {
+	if !s.limitOpen.allow(s.clientIP(r)) {
+		jsonError(w, http.StatusTooManyRequests, "slow_down")
+		return
+	}
+	id := r.PathValue("id")
+	var req struct {
+		Key string `json:"key"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil ||
+		!idRe.MatchString(id) || !authRe.MatchString(req.Key) {
+		jsonError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(req.Key)
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	m, err := s.store.Receipt(r.Context(), id, trackOf(raw))
+	if err != nil {
+		slog.Error("receipt", "err", err)
+		jsonError(w, http.StatusServiceUnavailable, "unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, m)
+}
+
+// trackOf is what the browser sends at creation for its receipt key.
+func trackOf(key []byte) string {
+	sum := sha256.Sum256(append([]byte("capsule-track-v1"), key...))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
 func (s *server) peek(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !idRe.MatchString(id) {
@@ -208,6 +250,9 @@ func (s *server) peek(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusServiceUnavailable, "unavailable")
 		return
 	}
+	// Anyone holding the link may see whether it is still sealed, not when
+	// it was opened: that is for the sender's receipt.
+	m.Opened = 0
 	writeJSON(w, http.StatusOK, m)
 }
 

@@ -47,7 +47,7 @@ const T = {
   'st.sealed': ['Sealed, unread', 'Scellée, non lue', 'Sellada, sin leer'],
   'st.opened': ['Opened', 'Ouverte', 'Abierta'],
   'st.burned': ['Destroyed (wrong passphrase)', 'Détruite (mauvaise phrase)', 'Destruida (frase incorrecta)'],
-  'st.gone': ['Expired', 'Expirée', 'Caducada'],
+  'st.gone': ['Unknown', 'Introuvable', 'Desconocida'],
   'arr.title': ['A capsule for you', 'Une capsule pour vous', 'Una cápsula para ti'],
   'arr.pplabel': ['This capsule is protected by a passphrase', 'Cette capsule est protégée par une phrase secrète', 'Esta cápsula está protegida con una frase de paso'],
   'arr.warn': ['Opening it destroys it. Nobody, not even us, can read it again.', "L'ouvrir la détruit. Personne, pas même nous, ne pourra la relire.", 'Abrirla la destruye. Nadie, ni siquiera nosotros, podrá volver a leerla.'],
@@ -115,10 +115,23 @@ const T = {
   'vs.4': ['Open source and verifiable: what runs in your browser is what is in the repository.', 'Open source et vérifiable : ce qui tourne dans votre navigateur est ce qui est dans le dépôt.', 'Código abierto y verificable: lo que se ejecuta en tu navegador es lo que hay en el repositorio.'],
   'sent.title.opened': ['Delivered', 'Livrée', 'Entregada'],
   'sent.title.burned': ['Destroyed', 'Détruite', 'Destruida'],
-  'sent.title.gone': ['Expired', 'Expirée', 'Caducada'],
+  'sent.title.gone': ['Unknown', 'Introuvable', 'Desconocida'],
+  'sent.title.expired': ['Expired', 'Expirée', 'Caducada'],
+  'rcpt.title': ['Receipt', 'Suivi', 'Seguimiento'],
+  'rcpt.label': ['Your tracking link: keep it to yourself', 'Votre lien de suivi : gardez-le pour vous', 'Tu enlace de seguimiento: guárdalo para ti'],
+  'rcpt.hint': ['It cannot open the secret: it only tells you whether it was opened, and when. Bookmark it to check later.',
+    "Il ne permet pas d'ouvrir le secret : seulement de savoir s'il a été ouvert, et quand. Mettez-le en favori pour vérifier plus tard.",
+    'No permite abrir el secreto: solo saber si se ha abierto, y cuándo. Guárdalo en favoritos para comprobarlo más tarde.'],
+  'st.expired': ['Expired, unread', 'Expirée, non lue', 'Caducada, sin leer'],
+  'done.expired': ['Nobody opened it in time: it was erased unread.', "Personne ne l'a ouverte à temps : elle a été effacée sans être lue.", 'Nadie la abrió a tiempo: se borró sin leerse.'],
+  'done.watch': ['Opened when your recipient says they received nothing? Someone else read it: change that secret now.',
+    "Ouverte alors que votre destinataire dit n'avoir rien reçu ? Quelqu'un d'autre l'a lue : changez ce secret tout de suite.",
+    '¿Abierta cuando tu destinatario dice no haber recibido nada? Otra persona la leyó: cambia ese secreto ahora mismo.'],
   'done.opened': ['Your capsule has been opened and erased. The link no longer leads anywhere, there is nothing left to share.', "Votre capsule a été ouverte puis effacée. Le lien ne mène plus nulle part : il n'y a plus rien à partager.", 'Tu cápsula se ha abierto y borrado. El enlace ya no lleva a ninguna parte: no queda nada que compartir.'],
   'done.burned': ['Too many wrong passphrases: the capsule destroyed itself unread.', "Trop de mauvaises phrases secrètes : la capsule s'est détruite sans être lue.", 'Demasiadas frases secretas erróneas: la cápsula se destruyó sin leerse.'],
-  'done.gone': ['Nobody opened it in time: it was erased unread.', "Personne ne l'a ouverte à temps : elle a été effacée sans être lue.", 'Nadie la abrió a tiempo: se borró sin leerse.'],
+  'done.gone': ['This tracking link matches no capsule, or its receipt was erased (a week after the capsule could last be opened).',
+    "Ce lien de suivi ne correspond à aucune capsule, ou son reçu a été effacé (une semaine après la dernière ouverture possible).",
+    'Este enlace de seguimiento no corresponde a ninguna cápsula, o su recibo se borró (una semana después de la última apertura posible).'],
   'launch.title': ['Liftoff', 'Décollage', 'Despegue'],
   'launch.sub': ['sealed · encrypted', 'scellée · chiffrée', 'sellada · cifrada'],
   'cmp.kicker': ['Capsule or your messaging app?', 'Capsule ou votre messagerie ?', '¿Capsule o tu app de mensajería?'],
@@ -213,6 +226,7 @@ async function finalKey(linkKey, passphrase, salt) {
   const pk = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' }, base, 256));
   return sha256(concat(linkKey, pk));
 }
+const trackOf = async (key) => b64u(await sha256(concat(enc.encode('capsule-track-v1'), key)));
 const authOf = async (fk) => b64u(await sha256(concat(enc.encode('capsule-auth-v1'), fk)));
 const aesKey = (raw, use) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, [use]);
 
@@ -227,7 +241,11 @@ async function sealCapsule(message, passphrase) {
   const header = concat(Uint8Array.of(VERSION, passphrase ? FLAG_PP : 0), salt);
   const fk = await finalKey(linkKey, passphrase, salt);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: header }, await aesKey(fk, 'encrypt'), enc.encode(message)));
-  return { linkKey: b64u(linkKey), ct: b64u(concat(header, iv, ct)), auth: await authOf(fk) };
+  // A second, independent key for the sender's receipt: it proves nothing
+  // about the capsule's key and opens nothing.
+  const trackKey = rand(32);
+  return { linkKey: b64u(linkKey), ct: b64u(concat(header, iv, ct)), auth: await authOf(fk),
+    trackKey: b64u(trackKey), track: await trackOf(trackKey) };
 }
 
 async function proofFor(linkKeyB64, passphrase) {
@@ -293,21 +311,22 @@ function renderSent() {
   const st = $('st-state');
   st.className = sent.state === 'sealed' ? '' : sent.state === 'opened' ? 'opened' : 'gone';
   st.textContent = t('st.' + sent.state) + (sent.state === 'opened' && sent.opened ? ' · ' + relTime(sent.opened) : '');
-  $('st-expires').textContent = sent.state === 'sealed' ? relTime(sent.expires) : '—';
+  $('st-expires').textContent = sent.state === 'sealed' && sent.expires ? relTime(sent.expires) : '—';
+  $('rlink').textContent = sent.receiptUrl || ''; $('receipt').hidden = !sent.receiptUrl || sent.state === 'gone';
   // Once the capsule is gone the link is useless: drop it, key included.
   const over = sent.state !== 'sealed';
-  $('share').hidden = over; $('done').hidden = !over;
-  $('sent-title').textContent = t(over ? 'sent.title.' + sent.state : 'sent.title');
+  $('share').hidden = over || !sent.url; $('done').hidden = !over;
+  $('sent-title').textContent = t(over ? 'sent.title.' + sent.state : sent.url ? 'sent.title' : 'rcpt.title');
   if (over) {
-    $('done').textContent = t('done.' + sent.state);
+    $('done').textContent = t('done.' + sent.state) + (sent.state === 'opened' ? ' ' + t('done.watch') : '');
     sent.url = ''; $('link').textContent = '';
   }
 }
 
 async function poll() {
   if (!sent || sent.state !== 'sealed') return;
-  const { status, data } = await api('GET', '/api/capsules/' + sent.id).catch(() => ({}));
-  if (status === 200 && data.state) { sent.state = data.state; sent.opened = data.opened; renderSent(); }
+  const { status, data } = await api('POST', `/api/capsules/${sent.id}/receipt`, { key: sent.trackKey }).catch(() => ({}));
+  if (status === 200 && data.state) { Object.assign(sent, { state: data.state, opened: data.opened, expires: data.expires || sent.expires }); renderSent(); }
 }
 
 // 3 · 2 · 1, ignition, liftoff: the capsule leaves, then the link appears.
@@ -339,10 +358,11 @@ async function onSeal(e) {
   btn.disabled = true; const label = btn.querySelector('[data-i18n]'); label.textContent = t('seal.busy');
   try {
     const c = await sealCapsule(msg, pp);
-    const { status, data } = await api('POST', '/api/capsules', { ct: c.ct, auth: c.auth, ttl, passphrase: !!pp });
+    const { status, data } = await api('POST', '/api/capsules', { ct: c.ct, auth: c.auth, ttl, passphrase: !!pp, track: c.track });
     if (status === 429) return err($('seal-err'), t('err.slow'));
     if (status !== 201) return err($('seal-err'), t('err.net'));
-    sent = { id: data.id, expires: data.expires, url: `${location.origin}/c/${data.id}#${c.linkKey}`, passphrase: !!pp, state: 'sealed' };
+    sent = { id: data.id, expires: data.expires, url: `${location.origin}/c/${data.id}#${c.linkKey}`, passphrase: !!pp, state: 'sealed',
+      trackKey: c.trackKey, receiptUrl: `${location.origin}/r/${data.id}#${c.trackKey}` };
     $('msg').value = ''; $('pp').value = ''; updateCount();
     await launchSequence();
     show('v-sent'); renderSent();
@@ -465,6 +485,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('msg').addEventListener('input', updateCount);
   $('seal').addEventListener('click', onSeal);
   $('again').addEventListener('click', () => { sent = null; clearInterval(pollTimer); show('v-seal'); $('msg').focus(); });
+  $('rcopy').addEventListener('click', async (e) => {
+    await navigator.clipboard.writeText(sent.receiptUrl).catch(() => {});
+    e.target.textContent = t('copied'); setTimeout(() => { e.target.textContent = t('copy'); }, 1500);
+  });
   $('copy').addEventListener('click', async (e) => {
     await navigator.clipboard.writeText(sent.url).catch(() => {});
     e.target.textContent = t('copied'); setTimeout(() => { e.target.textContent = t('copy'); }, 1500);
@@ -478,6 +502,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   setLang(new URLSearchParams(location.search).get('lang') || (navigator.language || 'en').slice(0, 2));
   const m = location.pathname.match(/^\/c\/([A-Za-z0-9_-]{22})$/);
-  if (m) arrive(m[1]); else show('v-seal');
+  const r = location.pathname.match(/^\/r\/([A-Za-z0-9_-]{22})$/), rk = location.hash.slice(1);
+  if (m) arrive(m[1]);
+  else if (r && /^[A-Za-z0-9_-]{43}$/.test(rk)) {
+    sent = { id: r[1], trackKey: rk, receiptUrl: location.href, url: '', state: 'sealed' };
+    show('v-sent'); renderSent(); poll(); pollTimer = setInterval(poll, 10000);
+  } else show('v-seal');
   measure(); setInterval(measure, 5000);
 });

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -81,8 +82,8 @@ func TestOpensExactlyOnce(t *testing.T) {
 				t.Fatalf("second open must find nothing: %d %v", rec.Code, m)
 			}
 			_, meta = do(t, h, "GET", "/api/capsules/"+id, "")
-			if meta["state"] != "opened" || meta["opened"] == nil {
-				t.Fatalf("receipt after opening: %v", meta)
+			if meta["state"] != "opened" || meta["opened"] != nil {
+				t.Fatalf("public state after opening, without its time: %v", meta)
 			}
 		})
 	}
@@ -155,6 +156,78 @@ func TestPeekNeverConsumes(t *testing.T) {
 	rec, _ := do(t, h, "POST", "/api/capsules/"+id+"/open", `{"auth":"`+goodAuth+`"}`)
 	if rec.Code != 200 {
 		t.Fatalf("GETs must not consume the capsule: %d", rec.Code)
+	}
+}
+
+// A receipt key, its hash as the browser sends it at creation.
+var (
+	trackKey  = "dGhpcyBpcyBhIHJlY2VpcHQga2V5IGZvciB0ZXN0cyE"
+	wrongKey  = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	trackHash = func() string {
+		raw, _ := base64.RawURLEncoding.DecodeString(trackKey)
+		return trackOf(raw)
+	}()
+)
+
+func createTracked(t *testing.T, h http.Handler) string {
+	t.Helper()
+	body, _ := json.Marshal(createReq{CT: goodCT, Auth: goodAuth, TTL: 3600, Track: trackHash})
+	rec, m := do(t, h, "POST", "/api/capsules", string(body))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	return m["id"].(string)
+}
+
+func TestReceiptOnlyForItsKey(t *testing.T) {
+	for name, st := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			h := newServer(st, false)
+			id := createTracked(t, h)
+			receipt := func(key string) map[string]any {
+				rec, m := do(t, h, "POST", "/api/capsules/"+id+"/receipt", `{"key":"`+key+`"}`)
+				if rec.Code != 200 {
+					t.Fatalf("receipt: %d %v", rec.Code, m)
+				}
+				return m
+			}
+			if m := receipt(trackKey); m["state"] != "sealed" || m["expires"] == nil {
+				t.Fatalf("receipt before opening: %v", m)
+			}
+			if m := receipt(wrongKey); m["state"] != "gone" {
+				t.Fatalf("a wrong receipt key must learn nothing: %v", m)
+			}
+			// The open proof is not a receipt key, and the reverse.
+			if m := receipt(goodAuth); m["state"] != "gone" {
+				t.Fatalf("the open proof read the receipt: %v", m)
+			}
+			do(t, h, "POST", "/api/capsules/"+id+"/open", `{"auth":"`+goodAuth+`"}`)
+			if m := receipt(trackKey); m["state"] != "opened" || m["opened"] == nil {
+				t.Fatalf("receipt after opening: %v", m)
+			}
+			if m := receipt(wrongKey); m["state"] != "gone" || m["opened"] != nil {
+				t.Fatalf("a wrong key learnt the opening: %v", m)
+			}
+		})
+	}
+}
+
+func TestReceiptSaysExpired(t *testing.T) {
+	st := NewMemStore(tombstoneTTL, maxFails)
+	now := time.Now()
+	st.now = func() time.Time { return now }
+	h := newServer(st, false)
+	id := createTracked(t, h)
+	now = now.Add(time.Hour + time.Second)
+	_, m := do(t, h, "POST", "/api/capsules/"+id+"/receipt", `{"key":"`+trackKey+`"}`)
+	if m["state"] != "expired" {
+		t.Fatalf("receipt of an unopened, expired capsule: %v", m)
+	}
+	// A week after it could last have been opened, nothing is left.
+	now = now.Add(tombstoneTTL)
+	_, m = do(t, h, "POST", "/api/capsules/"+id+"/receipt", `{"key":"`+trackKey+`"}`)
+	if m["state"] != "gone" {
+		t.Fatalf("receipt kept too long: %v", m)
 	}
 }
 

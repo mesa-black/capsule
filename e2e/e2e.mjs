@@ -15,13 +15,15 @@ async function fkey(k, pp) {
   return sha(cat(k, new Uint8Array(await S.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, 256))));
 }
 const auth = async (fk) => b64u(await sha(cat(enc.encode('capsule-auth-v1'), fk)));
+const trackOf = async (k) => b64u(await sha(cat(enc.encode('capsule-track-v1'), k)));
 async function seal(msg, pp = '', ttl = 3600) {
   const k = rnd(32), iv = rnd(12), salt = pp ? (await sha(cat(enc.encode('capsule-salt-v1'), k))).slice(0, 16) : new Uint8Array();
   const hdr = cat(Uint8Array.of(1, pp ? 1 : 0), salt), fk = await fkey(k, pp);
   const ct = new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv, additionalData: hdr }, await S.importKey('raw', fk, 'AES-GCM', false, ['encrypt']), enc.encode(msg)));
-  const r = await post('/api/capsules', { ct: b64u(cat(hdr, iv, ct)), auth: await auth(fk), ttl, passphrase: !!pp });
+  const tk = rnd(32);
+  const r = await post('/api/capsules', { ct: b64u(cat(hdr, iv, ct)), auth: await auth(fk), ttl, passphrase: !!pp, track: await trackOf(tk) });
   if (r.status !== 201) throw new Error('create ' + r.status);
-  return { id: r.data.id, key: b64u(k) };
+  return { id: r.data.id, key: b64u(k), track: b64u(tk) };
 }
 async function open(id, key, pp = '') {
   const fk = await fkey(unb64u(key), pp), r = await post(`/api/capsules/${id}/open`, { auth: await auth(fk) });
@@ -46,6 +48,17 @@ let r = await open(c.id, c.key);
 ok(r.status === 200 && r.text === 'héllo, ñ, 🔑 and a new\nline', 'opens and decrypts, Unicode intact');
 ok((await open(c.id, c.key)).status === 410, 'second opening finds nothing');
 ok((await get('/api/capsules/' + c.id)).data.state === 'opened', 'sender sees "opened"');
+
+console.log('receipt');
+c = await seal('for the receipt');
+let rc = await post(`/api/capsules/${c.id}/receipt`, { key: c.track });
+ok(rc.status === 200 && rc.data.state === 'sealed', 'the tracking key reads "sealed"');
+ok((await post(`/api/capsules/${c.id}/receipt`, { key: b64u(rnd(32)) })).data.state === 'gone', 'another key learns nothing');
+ok((await post(`/api/capsules/${c.id}/receipt`, { key: c.key })).data.state === 'gone', 'the link key is no tracking key');
+await open(c.id, c.key);
+rc = await post(`/api/capsules/${c.id}/receipt`, { key: c.track });
+ok(rc.data.state === 'opened' && rc.data.opened > 0, 'after opening, the receipt says when');
+ok(!('opened' in (await get('/api/capsules/' + c.id)).data), 'the public state does not say when');
 
 console.log('passphrase');
 c = await seal('pp secret', 'correct horse');

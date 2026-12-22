@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"strconv"
 	"strings"
@@ -18,6 +19,9 @@ type Capsule struct {
 	Auth       string // base64url SHA-256 of a label and the final key
 	Passphrase bool
 	Created    int64 // unix seconds
+	// Track is the hash of the sender's receipt key (base64url, or empty):
+	// whoever presents the key may read the receipt, nobody else.
+	Track string
 }
 
 type State string
@@ -27,6 +31,8 @@ const (
 	StateOpened State = "opened" // opened once, deleted
 	StateBurned State = "burned" // deleted after too many wrong passphrases
 	StateGone   State = "gone"   // never existed, or expired: indistinguishable on purpose
+	// Only on a receipt, to its sender: nobody opened it in time.
+	StateExpired State = "expired"
 )
 
 type Meta struct {
@@ -50,6 +56,10 @@ type Store interface {
 	// auth matches. A wrong auth counts a failure; at maxFails the capsule is
 	// deleted. remaining is the number of tries left after a failure.
 	Open(ctx context.Context, id, auth string, now int64) (ct string, remaining int, err error)
+	// Receipt tells the sender what became of a capsule, when track (the
+	// hash of the receipt key) matches the one given at creation. Kept from
+	// creation until a week after the capsule could last be opened.
+	Receipt(ctx context.Context, id, track string) (Meta, error)
 	Ping(ctx context.Context) error
 }
 
@@ -65,10 +75,12 @@ type RedisStore struct {
 
 func capKey(id string) string  { return "c:" + id }
 func tombKey(id string) string { return "t:" + id }
+func rcptKey(id string) string { return "r:" + id }
 
 func (s *RedisStore) Create(ctx context.Context, id string, c Capsule, ttl time.Duration) error {
-	ok, err := createScript.Run(ctx, s.rdb, []string{capKey(id)},
-		c.CT, c.Auth, boolStr(c.Passphrase), c.Created, ttl.Milliseconds()).Int()
+	ok, err := createScript.Run(ctx, s.rdb, []string{capKey(id), rcptKey(id)},
+		c.CT, c.Auth, boolStr(c.Passphrase), c.Created, ttl.Milliseconds(),
+		c.Track, (ttl + s.tombstone).Milliseconds()).Int()
 	if err != nil {
 		return err
 	}
@@ -82,6 +94,7 @@ var createScript = redis.NewScript(`
 if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
 redis.call('HSET', KEYS[1], 'ct', ARGV[1], 'auth', ARGV[2], 'pp', ARGV[3], 'created', ARGV[4], 'fails', 0)
 redis.call('PEXPIRE', KEYS[1], ARGV[5])
+if ARGV[6] ~= '' then redis.call('SET', KEYS[2], ARGV[6], 'PX', ARGV[7]) end
 return 1`)
 
 func (s *RedisStore) Peek(ctx context.Context, id string) (Meta, error) {
@@ -112,6 +125,24 @@ func (s *RedisStore) Peek(ctx context.Context, id string) (Meta, error) {
 		}
 	}
 	return Meta{State: StateGone}, nil
+}
+
+func (s *RedisStore) Receipt(ctx context.Context, id, track string) (Meta, error) {
+	want, err := s.rdb.Get(ctx, rcptKey(id)).Result()
+	if errors.Is(err, redis.Nil) {
+		return Meta{State: StateGone}, nil
+	}
+	if err != nil {
+		return Meta{}, err
+	}
+	if subtle.ConstantTimeCompare([]byte(want), []byte(track)) != 1 {
+		return Meta{State: StateGone}, nil
+	}
+	m, err := s.Peek(ctx, id)
+	if err == nil && m.State == StateGone {
+		m.State = StateExpired
+	}
+	return m, err
 }
 
 // Check, count, hand over and delete in one atomic step: no two openers can

@@ -90,6 +90,11 @@
         <p class="hint" id="sent-pp" hidden data-i18n="sent.pp">Protected by a passphrase: send it separately.</p>
         </div>
         <p class="done" id="done" hidden></p>
+        <div class="receipt" id="receipt">
+          <label for="rlink" data-i18n="rcpt.label">Your tracking link: keep it to yourself</label>
+          <div class="link"><output id="rlink"></output><button class="copy" id="rcopy" data-i18n="copy">Copy</button></div>
+          <p class="hint" data-i18n="rcpt.hint">It cannot open the secret: it only tells you whether it was opened, and when. Bookmark it to check later.</p>
+        </div>
         <div class="status">
           <div><span class="dot"></span><span data-i18n="st.status">status</span><b id="st-state" data-i18n="st.sealed">Sealed, unread</b></div>
           <div><span data-i18n="st.expires">expires</span><b id="st-expires">—</b></div>

@@ -264,3 +264,4 @@ textarea,.field input{background:#0a111d}
 @media (max-width:700px){.traffic{display:none}}
 /* Gold line icons, drawn for the page: no system emoji. */
 .steps .ico svg{width:24px;height:24px;fill:none;stroke:var(--gold-hi);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.receipt{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(231,194,122,.3)}
