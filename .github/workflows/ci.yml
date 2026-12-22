@@ -72,7 +72,7 @@ jobs:
       -
         # A tag, not a branch: this decides whether the build passes.
         name: Get Sablier
-        run: git clone --depth 1 --branch v0.21.0 https://github.com/mesa-black/sablier.git "$RUNNER_TEMP/sablier"
+        run: git clone --depth 1 --branch v0.22.0 https://github.com/mesa-black/sablier.git "$RUNNER_TEMP/sablier"
       -
         # Anything new and not clear stops the image (exit 2): it is either
         # fixed, or accepted in .sablier/baseline.json with a reason.
