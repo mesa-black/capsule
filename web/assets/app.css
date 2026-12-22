@@ -279,3 +279,7 @@ textarea,.field input{background:#0a111d}
 @media (max-width:760px){.seen-grid{grid-template-columns:1fr}}
 .seen-grid p a{color:var(--gold-hi);text-decoration:none;border-bottom:1px solid rgba(231,194,122,.45)}
 
+.table.three .tr{grid-template-columns:1fr 1.1fr 1.1fr 1.1fr}
+@media (max-width:700px){.table.three .tr{grid-template-columns:repeat(3,1fr);gap:6px 10px}.table.three .tr span{font-size:13.5px}}
+.combo{margin-top:20px;padding:14px 18px;border-left:3px solid var(--teal,#6fd3d6);background:rgba(111,211,214,.07);color:var(--text);font-size:15px;line-height:1.6}
+.combo b{color:var(--gold-hi)}

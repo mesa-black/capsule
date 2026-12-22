@@ -176,13 +176,14 @@
     <p class="kicker" data-i18n="cmp.kicker">Capsule or your messaging app?</p>
     <h2 data-i18n="cmp.title">Encrypted is not the same as forgotten.</h2>
     <p class="lede" data-i18n="cmp.lede">End-to-end encryption protects what you say. It does not erase it, and it does not hide that you said it.</p>
-    <div class="table" role="table">
-      <div class="tr th" role="row"><span role="columnheader"></span><span role="columnheader" data-i18n="cmp.h1">A messaging app</span><span role="columnheader" class="us">Capsule</span></div>
-      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r1">Your message, once read</b><span role="cell" data-i18n="cmp.r1a">Stays in the conversation, on both phones and in their backups</span><span role="cell" class="us" data-i18n="cmp.r1b">Erased the second it is read</span></div>
-      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r2">Who you are</b><span role="cell" data-i18n="cmp.r2a">Your phone number, your contacts</span><span role="cell" class="us" data-i18n="cmp.r2b">Nothing: no account, no number</span></div>
-      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r3">Who wrote to whom, and when</b><span role="cell" data-i18n="cmp.r3a">Known to the service</span><span role="cell" class="us" data-i18n="cmp.r3b">Recorded nowhere</span></div>
-      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r4">What it takes</b><span role="cell" data-i18n="cmp.r4a">The same app on both sides</span><span role="cell" class="us" data-i18n="cmp.r4b">A link, sent through any app</span></div>
+    <div class="table three" role="table">
+      <div class="tr th" role="row"><span role="columnheader"></span><span role="columnheader" data-i18n="cmp.h1">A messaging app</span><span role="columnheader">Threema</span><span role="columnheader" class="us">Capsule</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r1">Your message, once read</b><span role="cell" data-i18n="cmp.r1a">Stays in the conversation, on both phones and in their backups</span><span role="cell" data-i18n="cmp.r1t">Stays on both phones until someone deletes it</span><span role="cell" class="us" data-i18n="cmp.r1b">Erased the second it is read</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r2">Who you are</b><span role="cell" data-i18n="cmp.r2a">Your phone number, your contacts</span><span role="cell" data-i18n="cmp.r2t">A random ID, no number needed</span><span role="cell" class="us" data-i18n="cmp.r2b">Nothing: no account, no number</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r3">Who wrote to whom, and when</b><span role="cell" data-i18n="cmp.r3a">Known to the service</span><span role="cell" data-i18n="cmp.r3t">Seen to deliver, then deleted, it says</span><span role="cell" class="us" data-i18n="cmp.r3b">Recorded nowhere</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r4">What it takes</b><span role="cell" data-i18n="cmp.r4a">The same app on both sides</span><span role="cell" data-i18n="cmp.r4t">Threema on both sides, paid</span><span role="cell" class="us" data-i18n="cmp.r4b">A link, sent through any app</span></div>
     </div>
+    <p class="combo" data-i18n-html="cmp.combo"><b>Best of both:</b> a Capsule link sent through Threema. The channel says nothing about you, and the secret does not linger in the history.</p>
     <p class="tagline2" data-i18n-html="vs.title">Keep your usual apps.<br><em>Just send the link through them.</em></p>
   </section>
 
@@ -208,8 +209,8 @@
     <div class="seen-grid">
       <div><h3 data-i18n="seen.1t">Your messaging app</h3><p data-i18n="seen.1">Knows you wrote to someone, and when. If it is end-to-end encrypted, it does not see the link. But the link stays in the conversation and its backups until it is opened.</p></div>
       <div><h3 data-i18n="seen.2t">Internet providers</h3><p data-i18n="seen.2">Yours and your recipient's see a connection to capsule.mesa.black, and when. Never the message, never the key. To hide that you use Capsule at all, use a VPN or Tor.</p></div>
-      <div><h3 data-i18n="seen.3t">Our server</h3><p data-i18n-html="seen.3">Sees your IP address for the length of the connection, like any website. It writes it nowhere. On that point you have to trust us: the code is public, what actually runs cannot be checked yet.</p></div>
-      <div><h3 data-i18n="seen.4t">Someone on the network</h3><p data-i18n="seen.4">Reads nothing: TLS 1.3 with post-quantum key exchange, HTTPS enforced, certificates watched every morning. The real limit is elsewhere: a hacked server could send a modified page. That is true of all encryption done in a web page.</p></div>
+      <div><h3 data-i18n="seen.3t">Our server</h3><p data-i18n-html="seen.3">Sees your IP address for the length of the connection, like any website. It writes it nowhere: on that point you have to trust us. What your browser runs, though, can be checked: every version of this page is <a href="https://github.com/mesa-black/capsule#verify-what-your-browser-runs" target="_blank" rel="noopener">sealed and published</a>.</p></div>
+      <div><h3 data-i18n="seen.4t">Someone on the network</h3><p data-i18n="seen.4">Reads nothing: TLS 1.3 with post-quantum key exchange, HTTPS enforced, certificates watched every morning. The real limit is elsewhere: a hacked server could send a modified page. That is true of all encryption done in a web page, and why ours is sealed.</p></div>
     </div>
     <p class="seen-so" data-i18n-html="seen.so"><b>So:</b> send the passphrase through another channel, and keep your tracking link.</p>
   </section>
