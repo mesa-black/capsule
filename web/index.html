@@ -56,7 +56,7 @@
           <label class="opt"><input type="checkbox" id="pp-on"> <span data-i18n="seal.pp">Add a passphrase</span></label>
         </div>
         <div class="field" id="pp-field" hidden>
-          <input id="pp" type="password" autocomplete="new-password" data-i18n-ph="seal.ppph" minlength="4">
+          <input id="pp" type="password" autocomplete="off" data-lpignore="true" data-1p-ignore data-i18n-ph="seal.ppph" minlength="4">
           <p class="hint" data-i18n="seal.pphint">Tell the recipient the passphrase another way: a call, a text, in person.</p>
         </div>
         <button class="go" id="seal"><span class="chev">›››</span><span data-i18n="seal.go">Seal &amp; send</span><span class="chev">‹‹‹</span></button>

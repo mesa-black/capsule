@@ -42,7 +42,8 @@ body{min-height:100vh;color:var(--text);font:17px/1.6 var(--body);letter-spacing
 .bar a{color:var(--muted);text-decoration:none}.bar a:hover{color:var(--gold-hi)}
 
 /* ---------- hero ---------- */
-.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;margin-top:56px}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:start;margin-top:56px}
+.hero>div:first-child{padding-top:34px}
 @media (max-width:880px){.hero{grid-template-columns:1fr;gap:30px;margin-top:34px}}
 .kicker{font:500 13px var(--display);letter-spacing:.42em;text-transform:uppercase;color:var(--teal-hi)}
 h1{margin-top:10px;font:300 clamp(76px,13vw,150px)/.86 var(--display);letter-spacing:.06em;text-transform:uppercase;
