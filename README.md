@@ -52,6 +52,17 @@ go run .                      # http://localhost:8080
 `./dev.sh` starts Redis and the app in throwaway Podman containers on
 `localhost:8088`.
 
+## Image
+
+```sh
+podman build -t capsule -f Containerfile .
+podman run --read-only --cap-drop=ALL -e REDIS_URL=redis://… -p 8080:8080 capsule
+```
+
+A static binary on distroless, non-root, about 13 MB. The CI builds it for
+amd64 and arm64, refuses it on any fixable HIGH or CRITICAL vulnerability,
+attests its provenance, then points the deployment at its digest.
+
 ## Tests
 
 ```sh

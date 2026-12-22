@@ -1,0 +1,221 @@
+# Format, vet, tests (memory and Redis) and the end-to-end check on every
+# push; on main, the image, its provenance, and the deployment line in
+# k3s-stack. CI never talks to the cluster: Argo CD does.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  # A rebuild with nothing to commit, e.g. a fixed base image.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Format, vet, tests and end to end
+    runs-on: ubuntu-26.04
+    services:
+      # The same Redis as in production: no persistence.
+      redis:
+        image: docker.io/library/redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports: ['6379:6379']
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@v7
+      -
+        name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      -
+        name: Format
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      -
+        name: Vet
+        run: go vet ./...
+      -
+        # Every store test runs twice: in memory and against Redis.
+        name: Tests
+        env:
+          REDIS_URL: redis://localhost:6379/1
+        run: go test -race -count=1 ./...
+      -
+        # The real server, then the browser's format reimplemented apart.
+        name: End to end
+        env:
+          REDIS_URL: redis://localhost:6379/0
+          ADDR: 127.0.0.1:8080
+        run: |
+          go build -o "$RUNNER_TEMP/capsule" .
+          "$RUNNER_TEMP/capsule" &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          BASE=http://127.0.0.1:8080 node e2e/e2e.mjs
+
+  # ---------------------------------------------------------------- delivery
+  image:
+    name: Image
+    needs: test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    # This job alone may write packages, with the run's own GITHUB_TOKEN.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@v7
+      -
+        name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+      -
+        name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      -
+        # Tagged with the full commit SHA, never `latest`.
+        name: Build and push
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/mesa-black/capsule:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.description=Capsule, one-time secret links encrypted in the browser
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      -
+        # HIGH or CRITICAL with a fix published: stop before the attestation,
+        # so this digest is never deployed.
+        name: Known vulnerabilities with a fix
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run --rm aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image "ghcr.io/mesa-black/capsule@$DIGEST" --platform linux/amd64 --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --skip-version-check --disable-telemetry
+      -
+        # Build provenance (SLSA), signed through Sigstore with the run's own
+        # identity. Three tries, two then five minutes apart, no bypass.
+        name: Attest the build's provenance
+        id: attest
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/mesa-black/capsule
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      -
+        name: Wait before the second try
+        if: steps.attest.outcome == 'failure'
+        run: sleep 120
+      -
+        name: Attest the build's provenance (second try)
+        id: attest-again
+        if: steps.attest.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/mesa-black/capsule
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      -
+        name: Wait before the last try
+        if: steps.attest-again.outcome == 'failure'
+        run: sleep 300
+      -
+        name: Attest the build's provenance (last try)
+        if: steps.attest-again.outcome == 'failure'
+        timeout-minutes: 3
+        uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/mesa-black/capsule
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  # GitOps: one line changes in the deployment repository.
+  deploy:
+    name: Deploy via Argo CD
+    needs: image
+    permissions:
+      contents: read
+      attestations: read
+    runs-on: ubuntu-26.04
+    concurrency:
+      group: deploy-capsule
+      cancel-in-progress: false
+    steps:
+      -
+        # Deployed only if GitHub attests that this digest was built by this
+        # repository's own workflow, on main.
+        name: Check the build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          gh attestation verify "oci://ghcr.io/mesa-black/capsule@$DIGEST" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+            --source-ref refs/heads/main
+      -
+        # A deploy key with write access to k3s-stack, and to nothing else.
+        name: Checkout the deployment repository
+        uses: actions/checkout@v7
+        with:
+          repository: mesa-black/k3s-stack
+          ssh-key: ${{ secrets.K3S_STACK_DEPLOY_KEY }}
+          path: k3s-stack
+      -
+        # The tag names the commit, the digest the bytes.
+        name: Point Capsule at this build
+        working-directory: k3s-stack
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          case "$DIGEST" in sha256:*) ;; *) echo "no digest for capsule" >&2; exit 1 ;; esac
+          yq -i "(.images[] | select(.name == \"ghcr.io/mesa-black/capsule\")) |= (.newTag = \"${{ github.sha }}\" | .digest = \"$DIGEST\")" \
+            spoke/apps/capsule/kustomization.yaml
+          git diff --stat
+      -
+        name: Commit and push
+        working-directory: k3s-stack
+        env:
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          git diff --quiet && { echo "already deployed"; exit 0; }
+          subject=${SUBJECT%%$'\n'*}
+          git config user.name 'capsule CI'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -a -F - <<MSG
+          capsule: deploy ${GITHUB_SHA::7}
+
+          ${subject}
+
+          https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          MSG
+          for attempt in 1 2 3 4 5; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep $((attempt * 3))
+          done
+          exit 1
