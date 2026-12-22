@@ -265,3 +265,15 @@ textarea,.field input{background:#0a111d}
 /* Gold line icons, drawn for the page: no system emoji. */
 .steps .ico svg{width:24px;height:24px;fill:none;stroke:var(--gold-hi);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .receipt{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(231,194,122,.3)}
+
+/* ---------- what others still see ---------- */
+.seen{margin-top:20px;padding:36px 30px;border-radius:4px;border:1px solid rgba(231,194,122,.28);background:linear-gradient(160deg,rgba(23,48,73,.75),rgba(7,11,22,.9))}
+.seen h2{margin-top:8px;font:800 clamp(30px,4.4vw,46px)/1.02 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--gold-hi)}
+.seen .lede{margin-top:12px}
+.seen-grid{margin-top:24px;display:grid;grid-template-columns:repeat(2,1fr);gap:22px 30px}
+.seen-grid div{padding-top:14px;border-top:1px solid rgba(231,194,122,.3)}
+.seen-grid h3{font:500 15px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+.seen-grid p{margin-top:8px;color:var(--muted);font-size:15px;line-height:1.6}
+.seen-so{margin-top:24px;font-size:16px;color:var(--text)}
+.seen-so b{color:var(--gold-hi)}
+@media (max-width:760px){.seen-grid{grid-template-columns:1fr}}
