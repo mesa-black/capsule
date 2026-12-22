@@ -23,6 +23,28 @@ then the secret is gone for good.
   invisible and bidirectional control characters are made visible; web
   addresses are flagged and never clickable.
 
+## Verify what your browser runs
+
+Encryption in a web page is only as good as the page: a hacked server could
+send a script that leaks the key. So every version of what capsule.mesa.black
+serves is sealed before it goes live. The CI builds the server from the
+commit, asks it for the page, the script and the style sheet byte for byte,
+attests their SHA-256 through Sigstore, and anchors the list in Bitcoin
+(OpenTimestamps) on the branch [`seals`](https://github.com/mesa-black/capsule/tree/seals).
+
+Check the files your browser receives:
+
+```sh
+curl -sO https://capsule.mesa.black/assets/app.js
+gh attestation verify app.js --repo mesa-black/capsule
+```
+
+"Verified" means these exact bytes were built by this repository's public CI,
+from public code. The same works for `app.css`, and for the page itself
+(`curl -s https://capsule.mesa.black/ -o index.html`). The list of digests
+of every deployed version, with its timestamp proof, is on `seals`:
+`ots verify <commit>/SHA256SUMS.ots`.
+
 ## Format
 
 ```

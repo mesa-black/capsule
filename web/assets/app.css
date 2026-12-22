@@ -277,3 +277,5 @@ textarea,.field input{background:#0a111d}
 .seen-so{margin-top:24px;font-size:16px;color:var(--text)}
 .seen-so b{color:var(--gold-hi)}
 @media (max-width:760px){.seen-grid{grid-template-columns:1fr}}
+.seen-grid p a{color:var(--gold-hi);text-decoration:none;border-bottom:1px solid rgba(231,194,122,.45)}
+

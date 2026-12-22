@@ -183,10 +183,99 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
-  # GitOps: one line changes in the deployment repository.
+  # What a browser runs is sealed before it goes live: the real server, built
+  # from this commit, is asked for the page, the script and the style sheet,
+  # byte for byte as it will serve them. Their digests are attested through
+  # Sigstore (gh attestation verify app.js --repo mesa-black/capsule), and
+  # anchored in Bitcoin through OpenTimestamps, on the branch `seals`.
+  seal:
+    name: Seal what the browser runs
+    needs: test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@v7
+      -
+        name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      -
+        name: Fetch what the server serves
+        env:
+          STORE: memory
+          ADDR: 127.0.0.1:8080
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/capsule" .
+          "$RUNNER_TEMP/capsule" &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+          mkdir -p served
+          curl -fsS http://127.0.0.1:8080/ -o served/index.html
+          for f in app.js app.css; do
+            path=$(grep -o "/assets/$f?v=[0-9a-f]*" served/index.html)
+            curl -fsS "http://127.0.0.1:8080$path" -o "served/$f"
+            cmp "served/$f" "web/assets/$f"
+          done
+          ( cd served && sha256sum index.html app.js app.css > SHA256SUMS && cat SHA256SUMS )
+      -
+        name: Attest the served files
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            served/index.html
+            served/app.js
+            served/app.css
+      -
+        # The digests existed on this day: their list goes to the
+        # OpenTimestamps calendars, which anchor it in Bitcoin within hours.
+        # A calendar that does not answer must not stop a deploy; the log
+        # says so, and the list is published without its proof.
+        name: Timestamp the digests
+        run: |
+          pipx install opentimestamps-client==0.8.0
+          ( cd served && ots stamp SHA256SUMS ) ||
+            echo "::warning::The digests are not timestamped: the calendars did not answer."
+      -
+        name: Publish on the branch seals
+        env:
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          git config user.name 'capsule CI'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin seals >/dev/null; then
+            git fetch -q --depth 1 origin seals
+            git worktree add -q -B seals "$RUNNER_TEMP/seals" FETCH_HEAD
+          else
+            git worktree add -q --orphan -b seals "$RUNNER_TEMP/seals"
+            printf '%s\n' \
+              '# Seals' '' \
+              'One folder per deployed commit: the SHA-256 of the page, script and' \
+              'style sheet exactly as capsule.mesa.black serves them (SHA256SUMS), and' \
+              'its OpenTimestamps proof (SHA256SUMS.ots). See the README of main.' \
+              > "$RUNNER_TEMP/seals/README.md"
+          fi
+          dir="$RUNNER_TEMP/seals/$GITHUB_SHA"
+          mkdir -p "$dir"
+          cp served/SHA256SUMS "$dir/"
+          if [ -f served/SHA256SUMS.ots ]; then cp served/SHA256SUMS.ots "$dir/"; fi
+          cp served/SHA256SUMS "$RUNNER_TEMP/seals/LATEST"
+          cd "$RUNNER_TEMP/seals"
+          git add -A
+          git commit -q -m "seal ${GITHUB_SHA::7}: ${SUBJECT%%$'\n'*}"
+          git push -q origin HEAD:seals
+
+  # GitOps: one line changes in the deployment repository. Only once what the
+  # browser will run is sealed.
   deploy:
     name: Deploy via Argo CD
-    needs: image
+    needs: [image, seal]
     permissions:
       contents: read
       attestations: read
