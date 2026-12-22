@@ -1,0 +1,69 @@
+# Capsule
+
+One-time secret links, at [capsule.mesa.black](https://capsule.mesa.black).
+
+Write a password, a code or a few private words. Capsule encrypts it **in your
+browser** and gives you a link. Send the link through any app. It opens once,
+then the secret is gone for good.
+
+- **Zero knowledge.** AES-256-GCM in the browser (WebCrypto). The key lives in
+  the link's `#fragment`, which browsers never send to a server. The server
+  only ever holds ciphertext.
+- **Read once, atomically.** Opening is a `POST` that checks a proof of the key
+  and deletes the capsule in one Redis Lua script. Link previews (which only
+  `GET`) cannot burn a capsule; of 20 simultaneous openers exactly one wins.
+- **Optional passphrase.** PBKDF2-SHA256, 600 000 iterations, mixed with the
+  link key. Five wrong tries destroy the capsule.
+- **Nothing kept.** Redis runs without persistence. Logs hold the route only:
+  no capsule id, no IP address. After opening, only a 7-day "opened" receipt
+  remains for the sender.
+- **No trackers.** No cookies, no storage, no third-party request: the content
+  security policy forbids it. The page counts it live.
+- **Hostile text stays text.** Secrets are rendered with `textContent`;
+  invisible and bidirectional control characters are made visible; web
+  addresses are flagged and never clickable.
+
+## Format
+
+```
+linkKey  = 32 random bytes                      (in the #fragment)
+salt     = SHA-256("capsule-salt-v1" ‖ linkKey)[0:16]           (passphrase only)
+key      = linkKey, or SHA-256(linkKey ‖ PBKDF2(passphrase, salt, 600000))
+blob     = version(1) ‖ flags(1) ‖ salt ‖ iv(12) ‖ AES-256-GCM(key, text, aad = version ‖ flags ‖ salt)
+auth     = SHA-256("capsule-auth-v1" ‖ key)     (proof sent when opening)
+```
+
+## Run it
+
+Go 1.26 and Redis 7.
+
+```sh
+redis-server --save '' --appendonly no &
+go run .                      # http://localhost:8080
+```
+
+| Variable      | Default                     |                                           |
+|---------------|-----------------------------|-------------------------------------------|
+| `ADDR`        | `:8080`                     | listen address                            |
+| `REDIS_URL`   | `redis://localhost:6379/0`  |                                           |
+| `STORE`       |                             | `memory` for a single process, no Redis   |
+| `TRUST_PROXY` |                             | `1` to read `X-Real-Ip` for rate limiting |
+
+`./dev.sh` starts Redis and the app in throwaway Podman containers on
+`localhost:8088`.
+
+## Tests
+
+```sh
+go test ./...                                  # memory store
+REDIS_URL=redis://localhost:6379/1 go test ./...  # memory and Redis
+BASE=http://localhost:8088 node e2e/e2e.mjs    # end to end, independent crypto
+```
+
+## Licence
+
+[AGPL-3.0](LICENSE). Anyone who runs a modified Capsule online must publish
+their changes. Fonts are under the SIL Open Font License (see
+`web/assets/fonts/`).
+
+Capsule is a [BlackMesa](https://mesa.black/services/) tool.

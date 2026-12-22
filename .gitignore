@@ -1,0 +1,4 @@
+# design mockups stay local
+/design/
+.DS_Store
+/capsule

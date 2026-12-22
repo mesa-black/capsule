@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Send a password or a private note through any chat or e-mail. The link opens once, then the secret is gone. No app, no account.">
+<title>Capsule — No app. No account. One read.</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/big-shoulders-display-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/jost-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<div class="beam a" aria-hidden="true"></div><div class="beam b" aria-hidden="true"></div>
+<div class="traffic" aria-hidden="true"></div>
+<div class="haze" aria-hidden="true"></div>
+<div class="city" aria-hidden="true"><svg id="city" viewBox="0 0 1500 600" preserveAspectRatio="xMidYMax slice"></svg></div>
+
+<div class="wrap">
+  <div class="bar">
+    <a class="brand" href="/"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 0l3 6h6l-5 4 2 8-6-4-6 4 2-8-5-4h6z" fill="#e7c27a"/></svg>Capsule</a>
+    <span><a href="#nothing" data-i18n="nav.how">How it works</a> · <a href="https://github.com/mesa-black/capsule" target="_blank" rel="noopener" data-i18n="nav.source">Source</a><span class="langs" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fr">FR</button><button data-lang="es">ES</button></span></span>
+  </div>
+
+  <section class="hero">
+    <div>
+      <p class="kicker" data-i18n="hero.kicker">Private words, delivered</p>
+      <h1>Cap<b>sule</b></h1>
+      <div class="deco-rule"><svg width="44" height="14" viewBox="0 0 44 14" aria-hidden="true"><path d="M0 7h12l5-6 5 12 5-12 5 6h12" fill="none" stroke="#e7c27a" stroke-width="1.5"/></svg><span></span></div>
+      <p class="claim" data-i18n-html="hero.claim">No app. No account. <em>One read.</em></p>
+      <p class="lede" data-i18n="hero.lede">Send a password, a code or a few private words through any chat or e-mail. The link opens once, then the secret is gone for good.</p>
+      <div class="facts"><span data-i18n="fact.aes">AES-256 in your browser</span><span data-i18n="fact.zk">zero knowledge</span><span data-i18n="fact.os">open source</span><span data-i18n="fact.eu">hosted in Europe</span></div>
+    </div>
+
+    <div class="console">
+      <!-- 1. seal -->
+      <div id="v-seal">
+        <div class="c-head"><h2 data-i18n="seal.title">Seal a capsule</h2><small data-i18n="seal.step">step 1 / 2</small></div>
+        <label for="msg" data-i18n="seal.label">Your secret</label>
+        <textarea id="msg" maxlength="10000" data-i18n-ph="seal.ph" spellcheck="false" autocomplete="off"></textarea>
+        <p class="count" id="count">0 / 10000</p>
+        <div class="row">
+          <div class="seg" role="group" aria-label="Expires in" id="ttl"><button data-ttl="3600" aria-pressed="false" data-i18n="ttl.1h">1 hour</button><button data-ttl="86400" aria-pressed="true" data-i18n="ttl.1d">1 day</button><button data-ttl="604800" aria-pressed="false" data-i18n="ttl.7d">7 days</button></div>
+          <label class="opt"><input type="checkbox" id="pp-on"> <span data-i18n="seal.pp">Add a passphrase</span></label>
+        </div>
+        <div class="field" id="pp-field" hidden>
+          <input id="pp" type="password" autocomplete="new-password" data-i18n-ph="seal.ppph" minlength="4">
+          <p class="hint" data-i18n="seal.pphint">Tell the recipient the passphrase another way: a call, a text, in person.</p>
+        </div>
+        <button class="go" id="seal"><span class="chev">›››</span><span data-i18n="seal.go">Seal &amp; send</span><span class="chev">‹‹‹</span></button>
+        <p class="error" id="seal-err" hidden></p>
+        <p class="note"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V5a4 4 0 0 1 8 0v2" fill="none" stroke="#e7c27a" stroke-width="1.6"/><rect x="1" y="7" width="12" height="9" rx="1.5" fill="#e7c27a"/></svg>
+          <span data-i18n-html="seal.note">Locked in your browser. The key lives in the link after the <code>#</code>, which never reaches our server.</span></p>
+      </div>
+
+      <!-- launch: between step 1 and step 2 -->
+      <div id="v-launch" hidden>
+        <div class="c-head"><h2 data-i18n="launch.title">Liftoff</h2><small data-i18n="launch.sub">sealed · encrypted</small></div>
+        <div class="pad" id="pad">
+          <span class="count" id="countdown" aria-live="polite">3</span>
+          <svg class="rocket" id="rocket" viewBox="0 0 120 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="rk-body" x1="0" x2="1"><stop offset="0" stop-color="#5d6f82"/><stop offset=".35" stop-color="#f4f7fa"/><stop offset=".6" stop-color="#b9c6d3"/><stop offset="1" stop-color="#3e5064"/></linearGradient>
+              <linearGradient id="rk-fin" x1="0" x2="1"><stop offset="0" stop-color="#9c7434"/><stop offset=".5" stop-color="#fff0c9"/><stop offset="1" stop-color="#c98a3c"/></linearGradient>
+              <radialGradient id="rk-flame" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff6d8"/><stop offset=".35" stop-color="#f2b35b"/><stop offset="1" stop-color="#d9472b" stop-opacity="0"/></radialGradient>
+            </defs>
+            <g class="flame"><path d="M44 214 Q60 300 76 214Z" fill="url(#rk-flame)"/><path d="M52 214 Q60 262 68 214Z" fill="#fff6d8"/></g>
+            <path d="M60 6 C88 40 92 120 84 214 H36 C28 120 32 40 60 6Z" fill="url(#rk-body)"/>
+            <path d="M60 6 C70 18 77 32 81 48 H39 C43 32 50 18 60 6Z" fill="#d9472b"/>
+            <g stroke="#e7c27a" stroke-width="2"><path d="M38 60 H82"/><path d="M36 176 H84"/><path d="M35 188 H85"/></g>
+            <circle cx="60" cy="100" r="13" fill="#0a111d" stroke="#e7c27a" stroke-width="3"/>
+            <circle cx="56" cy="96" r="4" fill="#6fc4c8" opacity=".7"/>
+            <path d="M36 150 L10 226 L40 212Z" fill="url(#rk-fin)"/>
+            <path d="M84 150 L110 226 L80 212Z" fill="url(#rk-fin)"/>
+            <path d="M57 160 H63 V222 H57Z" fill="url(#rk-fin)"/>
+          </svg>
+          <div class="smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <svg class="tower" viewBox="0 0 220 60" aria-hidden="true"><path d="M20 60 L40 20 H180 L200 60" fill="none" stroke="#e7c27a" stroke-width="2"/><path d="M40 20 L70 60 M70 20 L100 60 M100 20 L130 60 M130 20 L160 60 M160 20 L190 60" stroke="#e7c27a" stroke-width="1" opacity=".45"/><path d="M0 60 H220" stroke="#e7c27a" stroke-width="2"/></svg>
+        </div>
+      </div>
+
+      <!-- 2. sent -->
+      <div id="v-sent" hidden>
+        <div class="c-head"><h2 id="sent-title" data-i18n="sent.title">On its way</h2><small data-i18n="sent.step">step 2 / 2</small></div>
+        <div id="share">
+        <label for="link" data-i18n="sent.label">Share this link with one person</label>
+        <div class="link"><output id="link"></output><button class="copy" id="copy" data-i18n="copy">Copy</button></div>
+        <p class="hint" id="sent-pp" hidden data-i18n="sent.pp">Protected by a passphrase: send it separately.</p>
+        </div>
+        <p class="done" id="done" hidden></p>
+        <div class="status">
+          <div><span class="dot"></span><span data-i18n="st.status">status</span><b id="st-state" data-i18n="st.sealed">Sealed, unread</b></div>
+          <div><span data-i18n="st.expires">expires</span><b id="st-expires">—</b></div>
+        </div>
+        <button class="go ghost" id="again" data-i18n="sent.again">Seal another</button>
+      </div>
+
+      <!-- 3. a capsule arrives -->
+      <div id="v-arrive" hidden>
+        <div class="c-head"><h2 data-i18n="arr.title">A capsule for you</h2><small id="arr-when"></small></div>
+        <div class="arrive"><span class="ring"></span><span class="ring"></span>
+          <svg width="150" height="64" viewBox="0 0 150 64" aria-hidden="true">
+            <defs><linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".5" stop-color="#9fb0c0"/><stop offset="1" stop-color="#43566a"/></linearGradient></defs>
+            <path d="M12 32 C12 14 40 8 82 10 C112 12 136 20 144 32 C136 44 112 52 82 54 C40 56 12 50 12 32Z" fill="url(#hull)"/>
+            <path d="M30 13 L18 2 L44 10Z M30 51 L18 62 L44 54Z" fill="#e7c27a"/>
+            <g stroke="#9c7434" stroke-width="2"><path d="M58 11 V53"/><path d="M66 10 V54"/><path d="M74 10 V54"/></g>
+            <circle cx="110" cy="30" r="7" fill="#0a111d" stroke="#e7c27a" stroke-width="2"/>
+            <path d="M2 32 H12" stroke="#f2b35b" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="field" id="open-pp-field" hidden>
+          <label for="open-pp" data-i18n="arr.pplabel">This capsule is protected by a passphrase</label>
+          <input id="open-pp" type="password" autocomplete="off">
+        </div>
+        <p class="sender" data-i18n-html="arr.sender"></p>
+        <p class="warn" data-i18n="arr.warn">Opening it destroys it. Nobody, not even us, can read it again.</p>
+        <button class="go red" id="open" data-i18n="arr.go">Open the capsule</button>
+        <p class="error" id="open-err" hidden></p>
+      </div>
+
+      <!-- 4. opened -->
+      <div id="v-opened" hidden>
+        <div class="c-head"><h2 data-i18n="arr.title">A capsule for you</h2></div>
+        <div class="secret"><span class="tag" data-i18n="op.tag">Destroyed</span><span id="secret"></span></div>
+        <p class="alert" id="al-hidden" hidden data-i18n="al.hidden"></p>
+        <p class="alert" id="al-link" hidden data-i18n="al.link"></p>
+        <p class="sender" data-i18n-html="arr.sender"></p>
+        <button class="go ghost copy-secret" id="copy-secret" data-i18n="op.copy">Copy the secret</button>
+        <p class="note"><span data-i18n="op.note">This was its only reading. Copy what you need now: this page is the last place it exists.</span></p>
+      </div>
+
+      <!-- 5. nothing to open -->
+      <div id="v-gone" hidden>
+        <div class="c-head"><h2 data-i18n="gone.title">Nothing to open</h2></div>
+        <div class="gone-ico"><svg width="120" height="90" viewBox="0 0 120 90" aria-hidden="true"><circle cx="60" cy="45" r="36" fill="none" stroke="#d9472b" stroke-width="2" opacity=".6"/><circle cx="60" cy="45" r="20" fill="none" stroke="#d9472b" stroke-width="2" opacity=".35"/><path d="M45 30 L75 60 M75 30 L45 60" stroke="#ffb8a8" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+        <p class="warn" id="gone-msg"></p>
+        <a class="go ghost" href="/" data-i18n="gone.new">Seal your own capsule</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="posters">
+    <div class="card"><svg class="bg" width="150" height="170" viewBox="0 0 150 170" aria-hidden="true"><path d="M60 170V40l15-30 15 30v130z" fill="#173049"/><path d="M40 170V80h20v90zM90 170V70h22v100z" fill="#0d1a2e"/><g fill="#f2b35b" opacity=".8"><rect x="68" y="60" width="4" height="6"/><rect x="78" y="60" width="4" height="6"/><rect x="68" y="80" width="4" height="6"/><rect x="78" y="100" width="4" height="6"/></g></svg>
+      <div class="n">01</div><h3 data-i18n="c1.t">Sealed here</h3><p data-i18n="c1.p">Your browser locks the message with a key it makes on the spot.</p></div>
+    <div class="card"><svg class="bg" width="150" height="170" viewBox="0 0 150 170" aria-hidden="true"><path d="M0 150 L150 40" stroke="#f2b35b" stroke-width="2" opacity=".5" stroke-dasharray="6 8"/><path d="M96 66 c10-10 30-14 40-10 c-4 10-20 24-34 26z" fill="#9fb0c0"/></svg>
+      <div class="n">02</div><h3 data-i18n="c2.t">Carried blind</h3><p data-i18n="c2.p">We hold only a locked box. The key rides in the link, never on our server.</p></div>
+    <div class="card"><svg class="bg" width="150" height="170" viewBox="0 0 150 170" aria-hidden="true"><circle cx="100" cy="110" r="44" fill="none" stroke="#d9472b" stroke-width="2" opacity=".6"/><circle cx="100" cy="110" r="26" fill="none" stroke="#d9472b" stroke-width="2" opacity=".4"/></svg>
+      <div class="n">03</div><h3 data-i18n="c3.t">Read once</h3><p data-i18n="c3.p">The first opening deletes it in the same instant. A second visitor finds nothing.</p></div>
+  </section>
+
+  <section class="nothing" id="nothing">
+    <div class="nothing-head">
+      <p class="kicker" data-i18n="n.kicker">In plain words</p>
+      <h2 data-i18n="n.title">What we keep: nothing we can read.</h2>
+      <p class="lede" data-i18n="n.lede">Think of a capsule as a locked box. You keep the key; we only ever carry the box.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="ico">🔒</span><div><h3 data-i18n="n1.t">Your browser locks it</h3><p data-i18n="n1.p">Before anything leaves your screen, your browser scrambles the message into gibberish. Only one key can turn it back into words, and your browser makes that key on the spot.</p></div></li>
+      <li><span class="ico">🔑</span><div><h3 data-i18n="n2.t">The key stays in the link</h3><p data-i18n="n2.p">The key is written into the link itself, after the # sign. Browsers never send that part of a link to any website, ours included. So we receive the locked box, never the key.</p></div></li>
+      <li><span class="ico">📦</span><div><h3 data-i18n="n3.t">We store a box we cannot open</h3><p data-i18n="n3.p">On our side there is only scrambled data. No key, no way to read it. Not for us, not for a hacker, not for anyone who might demand it from us.</p></div></li>
+      <li><span class="ico">🔥</span><div><h3 data-i18n="n4.t">Opened once, then erased</h3><p data-i18n="n4.p">When someone opens the link, we hand over the box and delete it in the same instant. If nobody opens it, it is deleted when its time runs out. There is no copy and no recycle bin.</p></div></li>
+      <li><span class="ico">👤</span><div><h3 data-i18n="n5.t">Nothing about you</h3><p data-i18n="n5.p">No account, no e-mail address, no phone number, no cookies, no ads, no tracking. We do not keep logs of who sends or opens a capsule.</p></div></li>
+      <li><span class="ico">🔍</span><div><h3 data-i18n="n6.t">Don't take our word for it</h3><p data-i18n="n6.p">All the code is public. Anyone can check that the page you use does exactly what is written here, and nothing more.</p></div></li>
+    </ol>
+    <p class="honest" data-i18n-html="n.honest"><b>One honest limit:</b> once the message is open, the person reading it can copy it or take a photo. Capsule makes sure the secret is not left lying around; it cannot stop the reader from writing it down.</p>
+  </section>
+
+  <section class="compare">
+    <p class="kicker" data-i18n="cmp.kicker">Capsule or your messaging app?</p>
+    <h2 data-i18n="cmp.title">Encrypted is not the same as forgotten.</h2>
+    <p class="lede" data-i18n="cmp.lede">End-to-end encryption protects what you say. It does not erase it, and it does not hide that you said it.</p>
+    <div class="table" role="table">
+      <div class="tr th" role="row"><span role="columnheader"></span><span role="columnheader" data-i18n="cmp.h1">A messaging app</span><span role="columnheader" class="us">Capsule</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r1">Your message, once read</b><span role="cell" data-i18n="cmp.r1a">Stays in the conversation, on both phones and in their backups</span><span role="cell" class="us" data-i18n="cmp.r1b">Erased the second it is read</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r2">Who you are</b><span role="cell" data-i18n="cmp.r2a">Your phone number, your contacts</span><span role="cell" class="us" data-i18n="cmp.r2b">Nothing: no account, no number</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r3">Who wrote to whom, and when</b><span role="cell" data-i18n="cmp.r3a">Known to the service</span><span role="cell" class="us" data-i18n="cmp.r3b">Recorded nowhere</span></div>
+      <div class="tr" role="row"><b role="rowheader" data-i18n="cmp.r4">What it takes</b><span role="cell" data-i18n="cmp.r4a">The same app on both sides</span><span role="cell" class="us" data-i18n="cmp.r4b">A link, sent through any app</span></div>
+    </div>
+    <p class="tagline2" data-i18n-html="vs.title">Keep your usual apps.<br><em>Just send the link through them.</em></p>
+  </section>
+
+  <section class="notrack">
+    <div>
+      <p class="kicker" data-i18n="nt.kicker">No trackers</p>
+      <h2 data-i18n="nt.title">Don't believe it. Count it.</h2>
+      <p class="lede" data-i18n="nt.lede">This page loads nothing from anywhere else: no analytics, no ads, no social buttons, not even fonts from Google. Our security policy forbids it outright, so not even a mistake on our side could add one.</p>
+      <p class="hint" data-i18n="nt.how">Check it yourself: open your browser's developer tools, Network tab, and reload. Every line comes from this site.</p>
+    </div>
+    <div class="meters" aria-live="polite">
+      <div><b id="m-cookies">–</b><span data-i18n="nt.m1">cookies</span></div>
+      <div><b id="m-third">–</b><span data-i18n="nt.m2">requests to other sites</span></div>
+      <div><b id="m-store">–</b><span data-i18n="nt.m3">items stored in your browser</span></div>
+      <p class="live" data-i18n="nt.live">Measured live by your browser, on this page.</p>
+    </div>
+  </section>
+
+  <section class="licence" id="agpl">
+    <p class="kicker" data-i18n="lic.kicker">Licence AGPL-3.0</p>
+    <h2 data-i18n="lic.title">Open, and it stays open.</h2>
+    <div class="lic-grid">
+      <p data-i18n="lic.1">Anyone can read Capsule's code, check that it does what this page says, run their own copy, and improve it.</p>
+      <p data-i18n="lic.2">The AGPL adds one rule: whoever puts a modified version online must publish their changes too. No one can take Capsule, quietly add a tracker, and offer it to you as the same thing.</p>
+      <p data-i18n="lic.3">It is a guarantee for you, not a constraint: the code you can audit is the code that runs.</p>
+    </div>
+    <p class="lic-links"><a href="https://github.com/mesa-black/capsule" target="_blank" rel="noopener" data-i18n="lic.code">Read the code</a> · <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" data-i18n="lic.full">Full licence text</a> · <a href="https://www.gnu.org/licenses/why-affero-gpl.html" target="_blank" rel="noopener" data-i18n="lic.why">Why the AGPL (gnu.org)</a></p>
+  </section>
+
+  <footer id="foot">
+    <svg class="mesa" viewBox="0 0 400 60" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 60 L52 45 L70 44 L82 19 L96 15 H232 L244 20 L254 44 L276 47 L300 60"/>
+      <path d="M88 28 H249 M79 36 H252" opacity=".5"/>
+      <path d="M318 60 L330 41 L336 38 H360 L365 42 L376 60"/>
+      <g class="mesa-etoiles" fill="currentColor" stroke="none"><circle cx="40" cy="22" r="1.1"/><circle cx="290" cy="13" r="1.3"/><circle cx="346" cy="7" r=".9"/><circle cx="388" cy="26" r="1"/></g>
+    </svg>
+    <p data-i18n-html="foot.made">Capsule is a <a href="https://mesa.black/services/" target="_blank" rel="noopener">BlackMesa</a> tool, like <a href="https://github.com/mesa-black/sablier" target="_blank" rel="noopener">Sablier</a>, <a href="https://facteur.mesa.black/" target="_blank" rel="noopener">Facteur</a>, <a href="https://stellar.mesa.black/" target="_blank" rel="noopener">Stellar</a>, <a href="https://registre.mesa.black/" target="_blank" rel="noopener">Registre</a> and the <a href="https://observatoire.mesa.black/" target="_blank" rel="noopener">Observatoire</a>. Source code under the <a href="#agpl">AGPL-3.0</a> licence on <a href="https://github.com/mesa-black/capsule" target="_blank" rel="noopener">GitHub</a>.</p>
+    <span data-i18n="foot.no">No account · No tracking · No cookies</span>
+  </footer>
+</div>
+
+<svg class="flight" id="flight" viewBox="0 0 150 64" aria-hidden="true"><path d="M12 32 C12 14 40 8 82 10 C112 12 136 20 144 32 C136 44 112 52 82 54 C40 56 12 50 12 32Z" fill="#dfe6ee"/><path d="M30 13 L18 2 L44 10Z M30 51 L18 62 L44 54Z" fill="#e7c27a"/><path d="M-40 32 H12" stroke="#f2b35b" stroke-width="6" stroke-linecap="round" opacity=".8"/></svg>
+</body>
+</html>
