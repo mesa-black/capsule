@@ -55,10 +55,39 @@ jobs:
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
           BASE=http://127.0.0.1:8080 node e2e/e2e.mjs
 
+  cryptography:
+    name: Cryptography in the source
+    runs-on: ubuntu-26.04
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@v7
+      -
+        name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: sodium, openssl, json
+          coverage: none
+      -
+        # A tag, not a branch: this decides whether the build passes.
+        name: Get Sablier
+        run: git clone --depth 1 --branch v0.21.0 https://github.com/mesa-black/sablier.git "$RUNNER_TEMP/sablier"
+      -
+        # Anything new and not clear stops the image (exit 2): it is either
+        # fixed, or accepted in .sablier/baseline.json with a reason.
+        name: Inventory the cryptography
+        run: |
+          php "$RUNNER_TEMP/sablier/bin/sablier" scan . \
+            --baseline=.sablier/baseline.json \
+            --out="$RUNNER_TEMP/report.html" \
+            --lang=en \
+            --no-probe
+
   # ---------------------------------------------------------------- delivery
   image:
     name: Image
-    needs: test
+    needs: [test, cryptography]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     # This job alone may write packages, with the run's own GITHUB_TOKEN.
