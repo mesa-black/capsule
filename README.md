@@ -43,6 +43,9 @@ gh attestation verify app.js --repo mesa-black/capsule
 from public code. The same works for `app.css`, and for the page itself
 (`curl -s https://capsule.mesa.black/ -o index.html`). The list of digests
 of every deployed version, with its timestamp proof, is on `seals`:
+the page comes in nine fixed versions (home, capsule and tracking link, in
+English, French and Spanish, after `Accept-Language`), all sealed, as are the
+preview images:
 `ots verify <commit>/SHA256SUMS.ots`.
 
 ## Format

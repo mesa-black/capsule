@@ -217,21 +217,36 @@ jobs:
           "$RUNNER_TEMP/capsule" &
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
           mkdir -p served
+          # The page comes in nine fixed versions: home, capsule and
+          # tracking link, each in English, French and Spanish. A capsule's
+          # page is the same for every capsule, so any id fetches it.
+          id=AAAAAAAAAAAAAAAAAAAAAA
+          for kind in home capsule receipt; do
+            case $kind in home) path=/ ;; capsule) path=/c/$id ;; receipt) path=/r/$id ;; esac
+            for lang in en fr es; do
+              curl -fsS -H "Accept-Language: $lang" "http://127.0.0.1:8080$path" -o "served/page-$kind-$lang.html"
+            done
+          done
           curl -fsS http://127.0.0.1:8080/ -o served/index.html
-          for f in app.js app.css; do
-            path=$(grep -o "/assets/$f?v=[0-9a-f]*" served/index.html)
+          cmp served/index.html served/page-home-en.html
+          for f in app.js app.css og-home.jpg og-sealed.jpg; do
+            path=$(grep -oh "/assets/$f?v=[0-9a-f]*" served/page-*.html | head -1)
             curl -fsS "http://127.0.0.1:8080$path" -o "served/$f"
             cmp "served/$f" "web/assets/$f"
           done
-          ( cd served && sha256sum index.html app.js app.css > SHA256SUMS && cat SHA256SUMS )
+          curl -fsS http://127.0.0.1:8080/assets/apple-touch-icon.png -o served/apple-touch-icon.png
+          ( cd served && sha256sum index.html page-*.html app.js app.css og-*.jpg apple-touch-icon.png > SHA256SUMS && cat SHA256SUMS )
       -
         name: Attest the served files
         uses: actions/attest@v4
         with:
           subject-path: |
             served/index.html
+            served/page-*.html
             served/app.js
             served/app.css
+            served/og-*.jpg
+            served/apple-touch-icon.png
       -
         # The digests existed on this day: their list goes to the
         # OpenTimestamps calendars, which anchor it in Bitcoin within hours.

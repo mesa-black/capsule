@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -20,6 +19,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -97,7 +97,7 @@ type server struct {
 	limitWrite *limiter // creating capsules
 	limitOpen  *limiter // opening attempts
 	trustProxy bool
-	index      []byte
+	pages      map[string][]byte // kind.lang, see pages.go
 }
 
 func newServer(store Store, trustProxy bool) http.Handler {
@@ -108,20 +108,14 @@ func newServer(store Store, trustProxy bool) http.Handler {
 	// Each asset link carries a hash of the file: a new version has a new
 	// address, so no browser can pair a new page with an old script.
 	for _, name := range []string{"app.js", "app.css"} {
-		b, err := webFS.ReadFile("web/assets/" + name)
-		if err != nil {
-			panic(err)
-		}
-		sum := sha256.Sum256(b)
-		v := hex.EncodeToString(sum[:6])
-		index = bytes.ReplaceAll(index, []byte(`"/assets/`+name+`"`), []byte(`"/assets/`+name+`?v=`+v+`"`))
+		index = bytes.ReplaceAll(index, []byte(`"/assets/`+name+`"`), []byte(`"/assets/`+name+`?v=`+assetVersion(name)+`"`))
 	}
 	s := &server{
 		store:      store,
 		limitWrite: newLimiter(30, time.Hour),
 		limitOpen:  newLimiter(60, time.Minute),
 		trustProxy: trustProxy,
-		index:      index,
+		pages:      buildPages(index),
 	}
 	assets, _ := fs.Sub(webFS, "web/assets")
 	mux := http.NewServeMux()
@@ -134,22 +128,30 @@ func newServer(store Store, trustProxy bool) http.Handler {
 	mux.HandleFunc("POST /api/capsules/{id}/open", s.open)
 	mux.HandleFunc("POST /api/capsules/{id}/receipt", s.receipt)
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /robots.txt", s.robots)
+	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	return logRequests(securityHeaders(mux))
 }
 
 // The same page serves the sender and the recipient; the script reads the
 // path and the fragment. A recipient's page is never indexed.
 func (s *server) page(w http.ResponseWriter, r *http.Request) {
+	kind := "home"
 	if id := r.PathValue("id"); id != "" {
 		if !idRe.MatchString(id) {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		kind = "capsule"
+		if strings.HasPrefix(r.URL.Path, "/r/") {
+			kind = "receipt"
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(s.index)
+	w.Header().Set("Vary", "Accept-Language")
+	_, _ = w.Write(s.pages[kind+"."+pickLang(r)])
 }
 
 type createReq struct {

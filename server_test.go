@@ -336,3 +336,57 @@ func TestRateLimit(t *testing.T) {
 		t.Fatal("another client refused")
 	}
 }
+
+// A pasted link shows a preview built from the page alone: it must speak the
+// reader's language, say what kind of link it is, and say nothing more.
+func TestLinkPreviews(t *testing.T) {
+	h := newServer(NewMemStore(tombstoneTTL, maxFails), false)
+	get := func(path, lang string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if lang != "" {
+			req.Header.Set("Accept-Language", lang)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	cases := []struct{ path, lang, want, image string }{
+		{"/", "", `<html lang="en">`, "og-home.jpg?v="},
+		{"/", "fr-FR,fr;q=0.9,en;q=0.8", "Sans appli. Sans compte. Une lecture.", "og-home.jpg?v="},
+		{"/?lang=es", "fr", `<html lang="es">`, "og-home.jpg?v="},
+		{"/c/AAAAAAAAAAAAAAAAAAAAAA", "fr", "Une capsule scellée pour vous", "og-sealed.jpg?v="},
+		{"/c/AAAAAAAAAAAAAAAAAAAAAA", "de-DE,es;q=0.5", "Una cápsula sellada para ti", "og-sealed.jpg?v="},
+		{"/r/AAAAAAAAAAAAAAAAAAAAAA", "en", "Your capsule&#39;s tracking link", "og-home.jpg?v="},
+	}
+	for _, c := range cases {
+		rec := get(c.path, c.lang)
+		body := rec.Body.String()
+		if !strings.Contains(body, c.want) || !strings.Contains(body, c.image) {
+			t.Errorf("%s (%s): want %q and %q", c.path, c.lang, c.want, c.image)
+		}
+		if rec.Header().Get("Vary") != "Accept-Language" {
+			t.Errorf("%s: no Vary: Accept-Language", c.path)
+		}
+		if strings.Contains(body, "AAAAAAAAAAAAAAAAAAAAAA") {
+			t.Errorf("%s: the page names the capsule", c.path)
+		}
+		isHome := c.path == "/" || strings.HasPrefix(c.path, "/?")
+		if isHome != strings.Contains(body, `rel="canonical"`) || isHome == strings.Contains(body, `name="robots" content="noindex`) {
+			t.Errorf("%s: only the home page is meant to be found", c.path)
+		}
+	}
+	if !strings.Contains(get("/", "").Body.String(), `"@type":"WebApplication"`) {
+		t.Error("the home page lacks its structured data")
+	}
+	if r := get("/robots.txt", "").Body.String(); !strings.Contains(r, "Disallow: /c/") || !strings.Contains(r, "Sitemap: ") {
+		t.Errorf("robots.txt: %s", r)
+	}
+	if r := get("/sitemap.xml", ""); r.Code != 200 || !strings.Contains(r.Body.String(), `hreflang="fr"`) {
+		t.Errorf("sitemap: %d", r.Code)
+	}
+	for _, a := range []string{"og-home.jpg", "og-sealed.jpg", "apple-touch-icon.png"} {
+		if r := get("/assets/"+a, ""); r.Code != 200 {
+			t.Errorf("%s: %d", a, r.Code)
+		}
+	}
+}
