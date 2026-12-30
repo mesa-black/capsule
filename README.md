@@ -72,6 +72,7 @@ make lint            # gofmt check, go vet and Staticcheck
 make format          # format Go files
 make test            # run Go tests with the race detector
 make run             # start Redis and Capsule at http://localhost:8088
+make stop            # stop both local containers
 ```
 
 `make test` uses the in-memory store. CI also runs the test suite against Redis.

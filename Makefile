@@ -5,7 +5,7 @@ DEV_IMAGE ?= capsule-dev:local
 STATICCHECK_VERSION ?= 2026.2.2
 DEV_RUN = $(CONTAINER_ENGINE) run --rm -v "$(CURDIR):/src" -v capsule-gomod:/go/pkg/mod -v capsule-gocache:/root/.cache/go-build -w /src $(DEV_IMAGE)
 
-.PHONY: help install run test lint format format-check
+.PHONY: help install run stop test lint format format-check
 
 help: ## List available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -16,6 +16,9 @@ install: ## Build the Go + Staticcheck development image
 
 run: install ## Run Capsule and Redis locally
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) DEV_IMAGE=$(DEV_IMAGE) ./dev.sh
+
+stop: ## Stop the local Capsule and Redis containers
+	$(CONTAINER_ENGINE) stop capsule-app capsule-redis
 
 test: install ## Run Go tests with the race detector
 	$(DEV_RUN) go test -race -count=1 ./...

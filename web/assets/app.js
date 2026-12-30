@@ -491,7 +491,7 @@ function drawCity() {
     if (reverse) e.className = 'r';
     traffic.appendChild(e);
     if (reducedMotion) continue;
-    const top = rnd(18, 62), duration = rnd(7, 16) * 1000, delay = rnd(0, 16) * 1000, width = rnd(40, 90);
+    const top = rnd(20, 72), duration = rnd(7, 16) * 1000, delay = rnd(0, 16) * 1000, width = rnd(40, 90);
     e.animate([
       { top: `${top}%`, width: `${width}px`, transform: reverse ? 'translateX(110vw)' : 'translateX(-120px)' },
       { transform: reverse ? 'translateX(-120px)' : 'translateX(110vw)' },
