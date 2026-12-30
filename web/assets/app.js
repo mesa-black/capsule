@@ -375,9 +375,11 @@ function launchSequence() {
 
 function launch(fromEl) {
   const f = $('flight'), r = fromEl.getBoundingClientRect();
-  f.style.setProperty('--x0', r.left + r.width / 2 - 45 + 'px'); f.style.setProperty('--y0', r.top - 20 + 'px');
-  f.style.setProperty('--x1', innerWidth * 0.95 + 'px'); f.style.setProperty('--y1', '-80px');
-  f.classList.remove('go-anim'); void f.offsetWidth; f.classList.add('go-anim');
+  f.animate([
+    { opacity: 0, transform: `translate(${r.left + r.width / 2 - 45}px, ${r.top - 20}px) rotate(-28deg) scale(.6)` },
+    { opacity: 1, offset: .1 },
+    { opacity: 0, transform: `translate(${innerWidth * .95}px, -80px) rotate(-28deg) scale(.25)` },
+  ], { duration: 1300, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' });
 }
 
 async function onSeal(e) {
@@ -483,10 +485,17 @@ function drawCity() {
     let x = -40; while (x < 1520) { const w = rnd(50, 110); tower(x, w, rnd(hmin, hmax), fill, lit, Math.random() < sp); x += w + rnd(4, 26); }
   });
   const traffic = document.querySelector('.traffic');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (let i = 0; i < 9; i++) {
-    const e = document.createElement('i'); if (i % 3 === 0) e.className = 'r';
-    e.style.top = rnd(18, 62) + '%'; e.style.animationDuration = rnd(7, 16) + 's'; e.style.animationDelay = -rnd(0, 16) + 's'; e.style.width = rnd(40, 90) + 'px';
+    const e = document.createElement('i'), reverse = i % 3 === 0;
+    if (reverse) e.className = 'r';
     traffic.appendChild(e);
+    if (reducedMotion) continue;
+    const top = rnd(18, 62), duration = rnd(7, 16) * 1000, delay = rnd(0, 16) * 1000, width = rnd(40, 90);
+    e.animate([
+      { top: `${top}%`, width: `${width}px`, transform: reverse ? 'translateX(110vw)' : 'translateX(-120px)' },
+      { transform: reverse ? 'translateX(-120px)' : 'translateX(110vw)' },
+    ], { duration, delay: -delay, iterations: Infinity, easing: 'linear' });
   }
 }
 

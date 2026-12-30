@@ -120,8 +120,6 @@ textarea:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 3px rgba(
 
 /* flight */
 .flight{position:fixed;left:0;top:0;width:90px;z-index:5;pointer-events:none;opacity:0}
-.flight.go-anim{animation:launch 1.3s cubic-bezier(.5,0,.75,.4) forwards}
-@keyframes launch{0%{opacity:0;transform:translate(var(--x0),var(--y0)) rotate(-28deg) scale(.6)}10%{opacity:1}100%{opacity:0;transform:translate(var(--x1),var(--y1)) rotate(-28deg) scale(.25)}}
 
 /* ---------- poster strip ---------- */
 .posters{margin-top:90px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
