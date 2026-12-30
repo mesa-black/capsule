@@ -33,7 +33,7 @@ jobs:
           go-version-file: go.mod
       -
         name: Lint
-        run: make install lint
+        run: make install lint CONTAINER_ENGINE=docker
       -
         # Every store test runs twice: in memory and against Redis.
         name: Tests

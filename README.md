@@ -58,24 +58,33 @@ blob     = version(1) ‖ flags(1) ‖ salt ‖ iv(12) ‖ AES-256-GCM(key, text
 auth     = SHA-256("capsule-auth-v1" ‖ key)     (proof sent when opening)
 ```
 
-## Run it
+## Local development
 
-Go 1.26 and Redis 7.
+Make uses Podman when available and falls back to Docker. You can override
+this with `CONTAINER_ENGINE=docker`. Go and Staticcheck run inside the `dev`
+target of `Containerfile`, so they do not need to be installed on the host.
+The production image stays separate and minimal.
 
 ```sh
-redis-server --save '' --appendonly no &
-go run .                      # http://localhost:8080
+make                 # list targets
+make install         # build the Go + Staticcheck dev image
+make lint            # gofmt check, go vet and Staticcheck
+make format          # format Go files
+make test            # run Go tests with the race detector
+make run             # start Redis and Capsule at http://localhost:8088
 ```
 
-| Variable      | Default                     |                                           |
-|---------------|-----------------------------|-------------------------------------------|
-| `ADDR`        | `:8080`                     | listen address                            |
-| `REDIS_URL`   | `redis://localhost:6379/0`  |                                           |
-| `STORE`       |                             | `memory` for a single process, no Redis   |
-| `TRUST_PROXY` |                             | `1` to read `X-Real-Ip` for rate limiting |
+`make test` uses the in-memory store. CI also runs the test suite against Redis.
 
-`./dev.sh` starts Redis and the app in throwaway Podman containers on
-`localhost:8088`.
+The server also accepts these environment settings when you run the production
+image:
+
+| Variable      | Default                    | Description                           |
+|---------------|----------------------------|---------------------------------------|
+| `ADDR`        | `:8080`                    | listen address                        |
+| `REDIS_URL`   | `redis://localhost:6379/0` | Redis connection                      |
+| `STORE`       |                            | `memory` for a single process         |
+| `TRUST_PROXY` |                            | `1` to read `X-Real-Ip` for rate limit |
 
 ## Image
 
